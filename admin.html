@@ -160,6 +160,21 @@
         <div class="panel"><div id="loyaltyList" class="admin-list"></div></div>
         <p class="muted small-note">هذه نقاط ولاء فقط، وليست رصيداً مالياً أو محفظة أو وسيلة دفع.</p>
       </section>
+
+      <section class="admin-tab" id="tab-backup">
+        <div class="section-toolbar"><div><span class="eyebrow">حماية البيانات</span><h2>النسخ الاحتياطي والاستعادة</h2></div></div>
+        <div class="panel">
+          <h3>نسخة احتياطية كاملة</h3>
+          <p class="muted">تصدير بيانات الاشتراكات والطلبات والعملاء والإعدادات وطلبات الدعم والولاء في ملف JSON محفوظ على جهازك.</p>
+          <div class="auth-actions"><button class="btn btn-gold" id="exportBackupBtn" type="button">تنزيل نسخة احتياطية</button></div>
+        </div>
+        <div class="panel">
+          <h3>استعادة نسخة احتياطية</h3>
+          <p class="muted">اختر ملف MYHD JSON تم تصديره من هذه اللوحة. ستتم مطابقة السجلات بمعرّفاتها، ولن تُحذف السجلات الحالية.</p>
+          <input id="restoreBackupFile" type="file" accept="application/json,.json">
+          <div class="auth-actions"><button class="btn btn-outline" id="restoreBackupBtn" type="button">استعادة البيانات من الملف</button></div>
+        </div>
+      </section>
       <section class="admin-tab" id="tab-whatsapp">
         <div class="section-toolbar"><div><span class="eyebrow">قنوات مستقلة</span><h2>أرقام واتساب</h2></div></div>
         <div class="panel"><p class="muted">يُحفظ رقم كل قناة بشكل مستقل. ربط QR وحالة الاتصال الفعلية تُدار من خدمة MANDO IA.</p><div id="whatsappChannelsList" class="admin-list"></div></div>

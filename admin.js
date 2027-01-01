@@ -164,6 +164,30 @@
   host.innerHTML=cache.whatsapp.length?cache.whatsapp.map(x=>'<article class="admin-item"><div><b>'+esc(x.display_name)+'</b><small>حالة الاتصال: '+esc(x.connection_status||"not_connected")+' · '+(x.auto_reply_enabled?"الرد الآلي مفعّل":"الرد الآلي متوقف")+'</small><small>معرّف متجر البوت: '+esc(x.bot_store_id||"لم يُربط بعد")+'</small></div><div class="item-actions"><input aria-label="رقم واتساب" data-wa-phone="'+esc(x.channel_key)+'" value="'+esc(x.phone_number||"")+'" placeholder="+963..." inputmode="tel"><button data-wa-save="'+esc(x.channel_key)+'">حفظ الرقم</button></div></article>').join(""):'<p class="muted">لم تُنشأ قنوات واتساب بعد.</p>';
   host.querySelectorAll("[data-wa-save]").forEach(btn=>btn.onclick=async()=>{const key=btn.dataset.waSave,input=host.querySelector('[data-wa-phone="'+key+'"]'),phone=input.value.trim();const {error}=await db.from("myhd_whatsapp_channels").update({phone_number:phone||null}).eq("channel_key",key);if(error){showMessage(error.message,true);return;}await log("تحديث رقم واتساب",key+" · "+(phone||"فارغ"));await loadDashboard();});
  }
+
+ async function exportBackup(){
+  showMessage("جارٍ تجهيز النسخة الاحتياطية...");
+  const names=["subscriptions","orders","user_profiles","site_settings","coupon_codes","offers","banners","site_visits","visitor_sessions","admin_activity","myhd_customer_subscriptions","myhd_support_requests","myhd_content_requests","myhd_loyalty_events","myhd_whatsapp_channels"];
+  const out=await Promise.all(names.map(name=>db.from(name).select("*")));
+  const failed=out.findIndex(x=>x.error);if(failed>=0){showMessage("تعذر تصدير "+names[failed]+": "+out[failed].error.message,true);return;}
+  const data={};names.forEach((name,i)=>data[name]=out[i].data||[]);
+  const backup={format:"MYHD_BACKUP_V1",createdAt:new Date().toISOString(),data};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="MYHD-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url);
+  await log("تصدير نسخة احتياطية","MYHD_BACKUP_V1 · "+names.length+" جداول");showMessage("تم تنزيل النسخة الاحتياطية بنجاح.");
+ }
+ $("exportBackupBtn").onclick=exportBackup;
+ $("restoreBackupBtn").onclick=async()=>{
+  const file=$("restoreBackupFile").files[0];if(!file){showMessage("اختر ملف النسخة الاحتياطية أولاً.",true);return;}
+  if(!confirm("ستتم إضافة أو تحديث السجلات الموجودة في الملف، ولن تُحذف السجلات الحالية. هل تريد المتابعة؟"))return;
+  try{
+   const raw=await file.text(),backup=JSON.parse(raw);if(backup.format!=="MYHD_BACKUP_V1"||!backup.data||typeof backup.data!=="object")throw new Error("صيغة الملف غير مدعومة.");
+   const order=["subscriptions","orders","site_settings","coupon_codes","offers","banners","myhd_customer_subscriptions","myhd_support_requests","myhd_content_requests","myhd_loyalty_events","myhd_whatsapp_channels"];
+   let restored=0;
+   for(const table of order){const rows=backup.data[table];if(!Array.isArray(rows)||!rows.length)continue;const conflict=table==="site_settings"?"setting_key":"id";const {error}=await db.from(table).upsert(rows,{onConflict:conflict});if(error)throw new Error("فشل استعادة "+table+": "+error.message);restored+=rows.length;}
+   await log("استعادة نسخة احتياطية","تمت معالجة "+restored+" سجل");showMessage("تمت استعادة "+restored+" سجل. بعض السجلات المرتبطة بحسابات محذوفة قد تحتاج مراجعة.");await loadDashboard();
+  }catch(error){showMessage(error.message||"تعذر قراءة النسخة الاحتياطية.",true);}
+ };
  function renderActivity(){$("activityList").innerHTML=cache.activity.length?cache.activity.map(x=>'<article class="admin-item"><div><b>'+esc(x.action)+'</b><small>'+esc(x.details||"")+' · '+fmt(x.created_at)+'</small></div></article>').join(""):'<p class="muted">سيظهر هنا سجل التعديلات والإجراءات التي تنفذها الإدارة.</p>';}
  $("exportOrders").onclick=()=>{const rows=[["الاسم","الهاتف","الحالة","التاريخ","ملاحظات"],...cache.orders.map(o=>[o.customer_name,o.phone,statusName(o.status),fmt(o.created_at),o.notes||""])];const csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="myhd-orders.csv";a.click();URL.revokeObjectURL(a.href);};
  verify();

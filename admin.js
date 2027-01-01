@@ -182,9 +182,10 @@
   if(!confirm("ستتم إضافة أو تحديث السجلات الموجودة في الملف، ولن تُحذف السجلات الحالية. هل تريد المتابعة؟"))return;
   try{
    const raw=await file.text(),backup=JSON.parse(raw);if(backup.format!=="MYHD_BACKUP_V1"||!backup.data||typeof backup.data!=="object")throw new Error("صيغة الملف غير مدعومة.");
-   const order=["subscriptions","orders","site_settings","coupon_codes","offers","banners","myhd_customer_subscriptions","myhd_support_requests","myhd_content_requests","myhd_loyalty_events","myhd_whatsapp_channels"];
+   const order=["subscriptions","user_profiles","orders","site_settings","coupon_codes","offers","banners","site_visits","visitor_sessions","myhd_customer_subscriptions","myhd_support_requests","myhd_content_requests","myhd_loyalty_events","myhd_whatsapp_channels","admin_activity"];
+   const conflicts={site_settings:"setting_key",visitor_sessions:"session_id"};
    let restored=0;
-   for(const table of order){const rows=backup.data[table];if(!Array.isArray(rows)||!rows.length)continue;const conflict=table==="site_settings"?"setting_key":"id";const {error}=await db.from(table).upsert(rows,{onConflict:conflict});if(error)throw new Error("فشل استعادة "+table+": "+error.message);restored+=rows.length;}
+   for(const table of order){const rows=backup.data[table];if(!Array.isArray(rows)||!rows.length)continue;const conflict=conflicts[table]||"id";const {error}=await db.from(table).upsert(rows,{onConflict:conflict});if(error)throw new Error("فشل استعادة "+table+": "+error.message);restored+=rows.length;}
    await log("استعادة نسخة احتياطية","تمت معالجة "+restored+" سجل");showMessage("تمت استعادة "+restored+" سجل. بعض السجلات المرتبطة بحسابات محذوفة قد تحتاج مراجعة.");await loadDashboard();
   }catch(error){showMessage(error.message||"تعذر قراءة النسخة الاحتياطية.",true);}
  };

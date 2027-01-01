@@ -168,7 +168,7 @@
  async function exportBackup(){
   showMessage("جارٍ تجهيز النسخة الاحتياطية...");
   const names=["subscriptions","orders","user_profiles","site_settings","coupon_codes","offers","banners","site_visits","visitor_sessions","admin_activity","myhd_customer_subscriptions","myhd_support_requests","myhd_content_requests","myhd_loyalty_events","myhd_whatsapp_channels"];
-  const out=await Promise.all(names.map(name=>db.from(name).select("*")));
+  const out=await Promise.all(names.map(async name=>{const rows=[];for(let offset=0;offset<100000;offset+=1000){const {data,error}=await db.from(name).select("*").range(offset,offset+999);if(error)return {error};rows.push(...(data||[]));if(!data||data.length<1000)break;}return {data:rows,error:null};}));
   const failed=out.findIndex(x=>x.error);if(failed>=0){showMessage("تعذر تصدير "+names[failed]+": "+out[failed].error.message,true);return;}
   const data={};names.forEach((name,i)=>data[name]=out[i].data||[]);
   const backup={format:"MYHD_BACKUP_V1",createdAt:new Date().toISOString(),data};

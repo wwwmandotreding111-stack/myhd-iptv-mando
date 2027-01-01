@@ -2,7 +2,7 @@
  const cfg=window.MYHD_CONFIG||{},$=id=>document.getElementById(id),msg=$("adminMessage"),dashMsg=$("dashboardMessage");
  if(!cfg.SUPABASE_URL||!cfg.SUPABASE_PUBLISHABLE_KEY){msg.textContent="تعذر الاتصال بقاعدة البيانات.";$("adminLoginBtn").disabled=true;return;}
  const db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
- let cache={plans:[],orders:[],visits:[],visitors:[],coupons:[],offers:[],ads:[],customers:[],activity:[]};
+ let cache={plans:[],orders:[],visits:[],visitors:[],coupons:[],offers:[],ads:[],customers:[],activity:[],customerSubs:[],support:[],contentRequests:[],loyalty:[],whatsapp:[]};
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const fmt=d=>d?new Date(d).toLocaleString("ar",{dateStyle:"short",timeStyle:"short"}):"—";
  const localIso=v=>v?new Date(v).toISOString():null;
@@ -29,7 +29,7 @@
  }
  async function loadDashboard(){
   showMessage("جارٍ تحديث بيانات المتجر...");
-  const [p,o,v,s,c,f,b,u,a]=await Promise.all([
+  const [p,o,v,s,c,f,b,u,a,cs,sr,cr,lo,wa]=await Promise.all([
    db.from("subscriptions").select("*").order("sort_order").order("created_at",{ascending:false}),
    db.from("orders").select("*").order("created_at",{ascending:false}).limit(300),
    db.from("site_visits").select("id, page_path, visited_at, visitor_key").order("visited_at",{ascending:false}).limit(5000),
@@ -38,12 +38,17 @@
    db.from("offers").select("*").order("created_at",{ascending:false}),
    db.from("banners").select("*").order("sort_order").order("created_at",{ascending:false}),
    db.from("user_profiles").select("id,full_name,created_at").order("created_at",{ascending:false}).limit(200),
-   db.from("admin_activity").select("*").order("created_at",{ascending:false}).limit(100)
+   db.from("admin_activity").select("*").order("created_at",{ascending:false}).limit(100),
+   db.from("myhd_customer_subscriptions").select("*").order("ends_at",{ascending:true}).limit(1000),
+   db.from("myhd_support_requests").select("*").order("created_at",{ascending:false}).limit(500),
+   db.from("myhd_content_requests").select("*").order("created_at",{ascending:false}).limit(500),
+   db.from("myhd_loyalty_events").select("*").order("created_at",{ascending:false}).limit(1000),
+   db.from("myhd_whatsapp_channels").select("*").order("channel_key")
   ]);
-  const failed=[p,o,v,s,c,f,b].find(x=>x.error);
+  const failed=[p,o,v,s,c,f,b,cs,sr,cr,lo,wa].find(x=>x.error);
   if(failed){showMessage("تعذر تحميل بعض البيانات: "+failed.error.message,true);return;}
-  cache={plans:p.data||[],orders:o.data||[],visits:v.data||[],visitors:s.data||[],coupons:c.data||[],offers:f.data||[],ads:b.data||[],customers:u.data||[],activity:a.data||[]};
-  setSelectOptions();renderStats();renderAnalytics();renderPlans();renderOrders();renderCustomers();renderCoupons();renderOffers();renderAds();renderVisitors();renderActivity();renderRecentOrders();
+  cache={plans:p.data||[],orders:o.data||[],visits:v.data||[],visitors:s.data||[],coupons:c.data||[],offers:f.data||[],ads:b.data||[],customers:u.data||[],activity:a.data||[],customerSubs:cs.data||[],support:sr.data||[],contentRequests:cr.data||[],loyalty:lo.data||[],whatsapp:wa.data||[]};
+  setSelectOptions();renderStats();renderAnalytics();renderPlans();renderOrders();renderCustomers();renderCoupons();renderOffers();renderAds();renderVisitors();renderActivity();renderRecentOrders();renderCustomerSubs();renderSupportRequests();renderContentRequests();renderLoyalty();renderWhatsAppChannels();
   showMessage("تم تحديث البيانات بنجاح.");
  }
  function renderAnalytics(){const host=$("analyticsCharts");if(!host)return;const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const next=new Date(d);next.setDate(next.getDate()+1);const v=cache.visits.filter(x=>{const t=new Date(x.visited_at);return t>=d&&t<next;});const o=cache.orders.filter(x=>{const t=new Date(x.created_at);return t>=d&&t<next;});days.push({label:d.toLocaleDateString("ar",{weekday:"short"}),visits:new Set(v.map(x=>x.visitor_key).filter(Boolean)).size,orders:o.length});}const bars=key=>{const max=Math.max(1,...days.map(x=>x[key]));return days.map(x=>"<div class=mini-chart-col><b>"+x[key]+"</b><span class=mini-chart-bar style=height:"+Math.max(5,Math.round(x[key]/max*100))+"%></span><small>"+x.label+"</small></div>").join("");};host.innerHTML="<div class=panel><div class=panel-head><h2>الزوار خلال آخر 7 أيام</h2><span class=muted>أشخاص مميزون</span></div><div class=mini-chart>"+bars("visits")+"</div></div><div class=panel><div class=panel-head><h2>الطلبات خلال آخر 7 أيام</h2><span class=muted>كل الطلبات</span></div><div class=mini-chart orders-chart>"+bars("orders")+"</div></div>";}
@@ -115,6 +120,49 @@
   $("adsList").querySelectorAll("[data-ad-edit]").forEach(b=>b.onclick=()=>{const a=cache.ads.find(x=>x.id===b.dataset.adEdit);if(!a)return;resetAdForm();$("adId").value=a.id;$("adFormTitle").textContent="تعديل الإعلان";$("adTitle").value=a.title||"";$("adPlacement").value=a.placement||"home";$("adLink").value=a.link_url||"";$("adDescription").value=a.description||"";$("adEnd").value=a.ends_at?new Date(a.ends_at).toISOString().slice(0,16):"";$("adActive").checked=!!a.is_active;$("adImage").required=false;$("adPreview").textContent="اترك الصورة فارغة للاحتفاظ بالصورة الحالية";$("adPreview").style.backgroundImage=a.image_path?'url("'+a.image_path+'")':"";$("adForm").hidden=false;$("adForm").scrollIntoView({behavior:"smooth",block:"center"});});
   $("adsList").querySelectorAll("[data-ad-toggle]").forEach(b=>b.onclick=async()=>{const a=cache.ads.find(x=>x.id===b.dataset.adToggle);const {error}=await db.from("banners").update({is_active:!a.is_active}).eq("id",a.id);if(error){showMessage(error.message,true);return;}await log("تغيير حالة إعلان",a.title);await loadDashboard();});
   $("adsList").querySelectorAll("[data-ad-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("حذف الإعلان؟"))return;const a=cache.ads.find(x=>x.id===b.dataset.adDelete);const {error}=await db.from("banners").delete().eq("id",a.id);if(error){showMessage(error.message,true);return;}await log("حذف إعلان",a.title);await loadDashboard();});
+ }
+
+ function serviceName(v){return v==="VIP"?"MYHD VIP":"MYHD IPTV";}
+ function customerSubStatus(v){return ({pending:"بانتظار التفعيل",active:"نشط",expired:"منتهي",cancelled:"ملغي"})[v]||v;}
+ function renderCustomerSubs(){
+  const host=$("customerSubsList");if(!host)return;
+  const rows=cache.customerSubs;
+  host.innerHTML=rows.length?rows.map(x=>{const p=cache.plans.find(y=>y.id===x.plan_id);return '<article class="admin-item"><div><b>'+esc(x.customer_name)+' · '+esc(serviceName(x.service_type))+'</b><small>'+esc(x.phone)+' · '+esc(p?.name||"باقة غير محددة")+'</small><small>من '+fmt(x.starts_at)+' إلى '+fmt(x.ends_at)+' · '+customerSubStatus(x.status)+'</small>'+(x.subscription_code?'<small>الكود: '+esc(x.subscription_code)+'</small>':'')+(x.notes?'<small>'+esc(x.notes)+'</small>':'')+'</div><div class="item-actions"><select data-cs-status="'+x.id+'"><option value="pending" '+(x.status==="pending"?"selected":"")+'>بانتظار التفعيل</option><option value="active" '+(x.status==="active"?"selected":"")+'>نشط</option><option value="expired" '+(x.status==="expired"?"selected":"")+'>منتهي</option><option value="cancelled" '+(x.status==="cancelled"?"selected":"")+'>ملغي</option></select><button class="danger" data-cs-delete="'+x.id+'">حذف</button></div></article>';}).join(""):'<p class="muted">لا توجد اشتراكات مسجلة بعد.</p>';
+  const plan=$("csPlan");if(plan){const current=plan.value;plan.innerHTML='<option value="">بدون ربط بباقة</option>'+cache.plans.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");plan.value=current;}
+  host.querySelectorAll("[data-cs-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("myhd_customer_subscriptions").update({status:el.value}).eq("id",el.dataset.csStatus);if(error){showMessage(error.message,true);return;}await log("تحديث حالة اشتراك زبون",el.dataset.csStatus);await loadDashboard();});
+  host.querySelectorAll("[data-cs-delete]").forEach(el=>el.onclick=async()=>{if(!confirm("حذف سجل الاشتراك؟"))return;const {error}=await db.from("myhd_customer_subscriptions").delete().eq("id",el.dataset.csDelete);if(error){showMessage(error.message,true);return;}await log("حذف سجل اشتراك",el.dataset.csDelete);await loadDashboard();});
+ }
+ $("customerSubForm").onsubmit=async e=>{
+  e.preventDefault();const payload={customer_name:$("csName").value.trim(),phone:$("csPhone").value.trim(),service_type:$("csType").value,plan_id:$("csPlan").value||null,subscription_code:$("csCode").value.trim()||null,starts_at:localIso($("csStart").value),ends_at:localIso($("csEnd").value),status:$("csStatus").value,notes:$("csNotes").value.trim()||null};
+  if(!payload.customer_name||!payload.phone){showMessage("أدخل اسم الزبون ورقم واتساب.",true);return;}
+  const {error}=await db.from("myhd_customer_subscriptions").insert(payload);if(error){showMessage(error.message,true);return;}
+  await log("إضافة اشتراك زبون",payload.customer_name+" · "+payload.phone);e.target.reset();await loadDashboard();
+ };
+ function renderSupportRequests(){
+  const host=$("supportRequestsList");if(!host)return;
+  host.innerHTML=cache.support.length?cache.support.map(x=>'<article class="admin-item"><div><b>'+esc(x.subject)+' · '+esc(x.customer_name)+'</b><small>'+esc(x.phone)+' · '+fmt(x.created_at)+'</small><small>'+esc(x.description)+'</small>'+(x.attachment_url?'<small><a href="'+esc(x.attachment_url)+'" target="_blank" rel="noopener">عرض المرفق</a></small>':'')+(x.admin_notes?'<small>ملاحظة الإدارة: '+esc(x.admin_notes)+'</small>':'')+'</div><div class="item-actions"><select data-support-status="'+x.id+'"><option value="new" '+(x.status==="new"?"selected":"")+'>جديد</option><option value="in_progress" '+(x.status==="in_progress"?"selected":"")+'>قيد المعالجة</option><option value="waiting_customer" '+(x.status==="waiting_customer"?"selected":"")+'>بانتظار العميل</option><option value="resolved" '+(x.status==="resolved"?"selected":"")+'>تم الحل</option><option value="closed" '+(x.status==="closed"?"selected":"")+'>مغلق</option></select></div></article>').join(""):'<p class="muted">لا توجد طلبات دعم حالياً.</p>';
+  host.querySelectorAll("[data-support-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("myhd_support_requests").update({status:el.value}).eq("id",el.dataset.supportStatus);if(error){showMessage(error.message,true);return;}await log("تحديث طلب دعم",el.dataset.supportStatus+" → "+el.value);await loadDashboard();});
+ }
+ function renderContentRequests(){
+  const host=$("contentRequestsList");if(!host)return;
+  host.innerHTML=cache.contentRequests.length?cache.contentRequests.map(x=>'<article class="admin-item"><div><b>'+esc(x.content_name)+' · '+esc(x.customer_name)+'</b><small>'+esc(x.phone)+' · '+esc(x.content_type)+' · '+fmt(x.created_at)+'</small><small>'+esc(x.details||"")+'</small>'+(x.admin_notes?'<small>ملاحظة الإدارة: '+esc(x.admin_notes)+'</small>':'')+'</div><div class="item-actions"><select data-content-status="'+x.id+'"><option value="new" '+(x.status==="new"?"selected":"")+'>جديد</option><option value="reviewing" '+(x.status==="reviewing"?"selected":"")+'>قيد المراجعة</option><option value="approved" '+(x.status==="approved"?"selected":"")+'>مقبول</option><option value="rejected" '+(x.status==="rejected"?"selected":"")+'>مرفوض</option><option value="completed" '+(x.status==="completed"?"selected":"")+'>مكتمل</option></select></div></article>').join(""):'<p class="muted">لا توجد طلبات محتوى حالياً.</p>';
+  host.querySelectorAll("[data-content-status]").forEach(el=>el.onchange=async()=>{const {error}=await db.from("myhd_content_requests").update({status:el.value}).eq("id",el.dataset.contentStatus);if(error){showMessage(error.message,true);return;}await log("تحديث طلب محتوى",el.dataset.contentStatus+" → "+el.value);await loadDashboard();});
+ }
+ function renderLoyalty(){
+  const host=$("loyaltyList");if(!host)return;const totals={};
+  cache.loyalty.forEach(x=>{const key=x.phone||"—";if(!totals[key])totals[key]={name:x.customer_name,points:0,events:0};totals[key].points+=Number(x.points||0);totals[key].events++;});
+  const customers=Object.entries(totals).sort((a,b)=>b[1].points-a[1].points);
+  host.innerHTML=customers.length?customers.map(([phone,x])=>'<article class="admin-item"><div><b>'+esc(x.name)+' · '+esc(phone)+'</b><small>الرصيد النقطي: '+x.points+' نقطة · '+x.events+' حركة</small></div></article>').join(""):'<p class="muted">لا توجد حركات نقاط مسجلة.</p>';
+ }
+ $("loyaltyForm").onsubmit=async e=>{
+  e.preventDefault();const points=Number($("loyaltyPoints").value),payload={customer_name:$("loyaltyName").value.trim(),phone:$("loyaltyPhone").value.trim(),points,reason:$("loyaltyReason").value.trim()};
+  if(!Number.isInteger(points)||points===0){showMessage("أدخل عدداً صحيحاً غير صفري من النقاط.",true);return;}
+  const {error}=await db.from("myhd_loyalty_events").insert(payload);if(error){showMessage(error.message,true);return;}await log("تسجيل حركة نقاط",payload.customer_name+" · "+points);e.target.reset();await loadDashboard();
+ };
+ function renderWhatsAppChannels(){
+  const host=$("whatsappChannelsList");if(!host)return;
+  host.innerHTML=cache.whatsapp.length?cache.whatsapp.map(x=>'<article class="admin-item"><div><b>'+esc(x.display_name)+'</b><small>حالة الاتصال: '+esc(x.connection_status||"not_connected")+' · '+(x.auto_reply_enabled?"الرد الآلي مفعّل":"الرد الآلي متوقف")+'</small><small>معرّف متجر البوت: '+esc(x.bot_store_id||"لم يُربط بعد")+'</small></div><div class="item-actions"><input aria-label="رقم واتساب" data-wa-phone="'+esc(x.channel_key)+'" value="'+esc(x.phone_number||"")+'" placeholder="+963..." inputmode="tel"><button data-wa-save="'+esc(x.channel_key)+'">حفظ الرقم</button></div></article>').join(""):'<p class="muted">لم تُنشأ قنوات واتساب بعد.</p>';
+  host.querySelectorAll("[data-wa-save]").forEach(btn=>btn.onclick=async()=>{const key=btn.dataset.waSave,input=host.querySelector('[data-wa-phone="'+key+'"]'),phone=input.value.trim();const {error}=await db.from("myhd_whatsapp_channels").update({phone_number:phone||null}).eq("channel_key",key);if(error){showMessage(error.message,true);return;}await log("تحديث رقم واتساب",key+" · "+(phone||"فارغ"));await loadDashboard();});
  }
  function renderActivity(){$("activityList").innerHTML=cache.activity.length?cache.activity.map(x=>'<article class="admin-item"><div><b>'+esc(x.action)+'</b><small>'+esc(x.details||"")+' · '+fmt(x.created_at)+'</small></div></article>').join(""):'<p class="muted">سيظهر هنا سجل التعديلات والإجراءات التي تنفذها الإدارة.</p>';}
  $("exportOrders").onclick=()=>{const rows=[["الاسم","الهاتف","الحالة","التاريخ","ملاحظات"],...cache.orders.map(o=>[o.customer_name,o.phone,statusName(o.status),fmt(o.created_at),o.notes||""])];const csv="\uFEFF"+rows.map(r=>r.map(x=>'"'+String(x??"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="myhd-orders.csv";a.click();URL.revokeObjectURL(a.href);};

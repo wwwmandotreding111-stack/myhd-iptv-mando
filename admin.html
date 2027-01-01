@@ -36,6 +36,11 @@
       <button class="admin-nav active" data-tab="overview">⌂ <span>الرئيسية</span></button>
       <button class="admin-nav" data-tab="plans">▣ <span>إدارة الباقات</span></button>
       <button class="admin-nav" data-tab="orders">▤ <span>الطلبات والزبائن</span><b id="newOrderBadge">0</b></button>
+      <button class="admin-nav" data-tab="customer-subs">◷ <span>تقويم الاشتراكات</span></button>
+      <button class="admin-nav" data-tab="support">✉ <span>الدعم الفني</span></button>
+      <button class="admin-nav" data-tab="content-requests">＋ <span>طلبات المحتوى</span></button>
+      <button class="admin-nav" data-tab="loyalty">◇ <span>سجل الولاء والنقاط</span></button>
+      <button class="admin-nav" data-tab="whatsapp">☏ <span>أرقام واتساب</span></button>
       <button class="admin-nav" data-tab="visitors">◉ <span>الزائرون والمتصلون</span></button>
       <button class="admin-nav" data-tab="coupons">٪ <span>أكواد الخصم</span></button>
       <button class="admin-nav" data-tab="offers">✦ <span>عروض الباقات</span></button>
@@ -116,6 +121,48 @@
           <label class="check"><input id="adActive" type="checkbox" checked> نشر الإعلان فوراً</label></div>
           <div class="auth-actions"><button class="btn btn-gold" type="submit">رفع الصورة ونشر الإعلان</button><button class="btn btn-outline" type="button" id="cancelAd">إلغاء</button></div>
         </form><div id="adsList" class="admin-list panel"></div>
+      </section>
+
+      <section class="admin-tab" id="tab-customer-subs">
+        <div class="section-toolbar"><div><span class="eyebrow">متابعة العملاء</span><h2>تقويم الاشتراكات</h2></div></div>
+        <form id="customerSubForm" class="panel admin-form">
+          <h3>إضافة اشتراك لزبون</h3>
+          <div class="form-grid">
+            <div><label>اسم الزبون</label><input id="csName" required></div>
+            <div><label>رقم واتساب</label><input id="csPhone" required inputmode="tel"></div>
+            <div><label>نوع الخدمة</label><select id="csType"><option value="IPTV">MYHD IPTV</option><option value="VIP">MYHD VIP</option></select></div>
+            <div><label>الباقة</label><select id="csPlan"><option value="">بدون ربط بباقة</option></select></div>
+            <div><label>كود الاشتراك</label><input id="csCode" autocomplete="off"></div>
+            <div><label>الحالة</label><select id="csStatus"><option value="pending">بانتظار التفعيل</option><option value="active">نشط</option><option value="expired">منتهي</option><option value="cancelled">ملغي</option></select></div>
+            <div><label>بداية الاشتراك</label><input id="csStart" type="datetime-local"></div>
+            <div><label>نهاية الاشتراك</label><input id="csEnd" type="datetime-local"></div>
+            <div class="wide"><label>ملاحظات</label><textarea id="csNotes" rows="2"></textarea></div>
+          </div>
+          <div class="auth-actions"><button class="btn btn-gold" type="submit">حفظ الاشتراك</button></div>
+        </form>
+        <div class="panel"><div class="panel-head"><h3>سجل الاشتراكات</h3><span class="muted">يمكن متابعة تاريخ الانتهاء وتحديث الحالة</span></div><div id="customerSubsList" class="admin-list"></div></div>
+      </section>
+      <section class="admin-tab" id="tab-support">
+        <div class="section-toolbar"><div><span class="eyebrow">خدمة العملاء</span><h2>طلبات الدعم الفني</h2></div></div>
+        <div class="panel"><div id="supportRequestsList" class="admin-list"></div></div>
+      </section>
+      <section class="admin-tab" id="tab-content-requests">
+        <div class="section-toolbar"><div><span class="eyebrow">طلبات العملاء</span><h2>طلبات الأفلام والمسلسلات والقنوات</h2></div></div>
+        <div class="panel"><div id="contentRequestsList" class="admin-list"></div></div>
+      </section>
+      <section class="admin-tab" id="tab-loyalty">
+        <div class="section-toolbar"><div><span class="eyebrow">مكافآت العملاء</span><h2>سجل الولاء والنقاط</h2></div></div>
+        <form id="loyaltyForm" class="panel admin-form">
+          <h3>إضافة أو خصم نقاط</h3>
+          <div class="form-grid"><div><label>اسم الزبون</label><input id="loyaltyName" required></div><div><label>رقم واتساب</label><input id="loyaltyPhone" required inputmode="tel"></div><div><label>عدد النقاط (+ أو -)</label><input id="loyaltyPoints" type="number" step="1" required></div><div><label>السبب</label><input id="loyaltyReason" required></div></div>
+          <div class="auth-actions"><button class="btn btn-gold" type="submit">حفظ حركة النقاط</button></div>
+        </form>
+        <div class="panel"><div id="loyaltyList" class="admin-list"></div></div>
+        <p class="muted small-note">هذه نقاط ولاء فقط، وليست رصيداً مالياً أو محفظة أو وسيلة دفع.</p>
+      </section>
+      <section class="admin-tab" id="tab-whatsapp">
+        <div class="section-toolbar"><div><span class="eyebrow">قنوات مستقلة</span><h2>أرقام واتساب</h2></div></div>
+        <div class="panel"><p class="muted">يُحفظ رقم كل قناة بشكل مستقل. ربط QR وحالة الاتصال الفعلية تُدار من خدمة MANDO IA.</p><div id="whatsappChannelsList" class="admin-list"></div></div>
       </section>
       <section class="admin-tab" id="tab-activity">
         <div class="section-toolbar"><div><span class="eyebrow">الأمان والمتابعة</span><h2>سجل نشاط الإدارة</h2></div></div>
